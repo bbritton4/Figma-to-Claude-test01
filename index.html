@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Saturn Kiosk</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@300;400;500;600&family=Inder&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --surface: #f8f6f5;
+      --surface-raised: #f0edeb;
+      --border-subtle: #d9d3cf;
+      --text-primary: #1a1a1a;
+      --text-secondary: #6b6b6b;
+      --text-tertiary: #a09890;
+      --accent-deep: #4a1515;
+      --accent-warm: #7a2e2e;
+      --accent-mid: #9b4a4a;
+      --accent-light: #c47a7a;
+      --accent-faint: rgba(122, 46, 46, 0.06);
+      --white: #ffffff;
+      --confirmed-bg: #f5f0ee;
+      --confirmed-border: #e0d4d0;
+      --shadow-soft: 0 2px 24px rgba(74, 21, 21, 0.05);
+      --shadow-hover: 0 8px 40px rgba(74, 21, 21, 0.1);
+      --shadow-glow: 0 0 0 1px rgba(122, 46, 46, 0.12), 0 8px 40px rgba(74, 21, 21, 0.1);
+      --radius-pill: 100px;
+      --radius-lg: 28px;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      font-family: 'IBM Plex Sans KR', sans-serif;
+      background: var(--surface);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Subtle warm grain texture across the surface */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      opacity: 0.3;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+    }
+
+    /* Ambient decorative arc — Saturn ring motif */
+    body::after {
+      content: '';
+      position: fixed;
+      bottom: -600px;
+      right: -200px;
+      width: 1200px;
+      height: 1200px;
+      border-radius: 50%;
+      border: 1px solid rgba(122, 46, 46, 0.04);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Header */
+    .header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 120px;
+      background: linear-gradient(135deg, #2d0a0a 0%, #5a2020 35%, #7a3838 65%, #8f5050 100%);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      padding: 0 50px;
+    }
+
+    /* Subtle inner light on header bottom edge */
+    .header::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg,
+        transparent 0%,
+        rgba(255,255,255,0.08) 20%,
+        rgba(255,255,255,0.12) 50%,
+        rgba(255,255,255,0.08) 80%,
+        transparent 100%
+      );
+    }
+
+    /* Warm shadow spill from header */
+    .header-shadow {
+      position: fixed;
+      top: 120px;
+      left: 0;
+      width: 100vw;
+      height: 80px;
+      background: linear-gradient(to bottom, rgba(74, 21, 21, 0.06), transparent);
+      z-index: 99;
+      pointer-events: none;
+    }
+
+    .logo-group {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .logo-text {
+      font-family: 'Inder', sans-serif;
+      font-size: 60px;
+      color: var(--white);
+      letter-spacing: -0.5px;
+    }
+
+    .logo-icon {
+      width: 60px;
+      height: 60px;
+    }
+
+    .logo-icon img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      filter: brightness(1.1);
+    }
+
+    /* Main content area */
+    .kiosk-body {
+      position: absolute;
+      top: 120px;
+      left: 0;
+      width: 100vw;
+      height: calc(100vh - 120px);
+      overflow-y: auto;
+      overflow-x: hidden;
+      scroll-behavior: smooth;
+      z-index: 1;
+    }
+
+    .kiosk-body::-webkit-scrollbar {
+      width: 0;
+    }
+
+    .conversation {
+      width: min(700px, 80vw);
+      margin: 0 auto;
+      padding: 100px 0 140px;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    /* Step container */
+    .step {
+      opacity: 0;
+      transform: translateY(50px);
+      transition: opacity 0.7s var(--ease-out),
+                  transform 0.7s var(--ease-out);
+      pointer-events: none;
+      max-height: 0;
+      overflow: visible;
+    }
+
+    .step.active {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+      max-height: 2000px;
+    }
+
+    .step.confirmed {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: none;
+      max-height: 2000px;
+    }
+
+    /* Question text */
+    .question {
+      font-size: 50px;
+      font-weight: 500;
+      text-align: center;
+      line-height: 1.22;
+      margin-bottom: 56px;
+      letter-spacing: -0.8px;
+      color: var(--text-primary);
+    }
+
+    .step.confirmed .question {
+      font-size: 24px;
+      font-weight: 400;
+      letter-spacing: -0.2px;
+      color: var(--text-tertiary);
+      margin-bottom: 14px;
+      transition: all 0.5s var(--ease-out);
+    }
+
+    /* Options list */
+    .options {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      width: 100%;
+    }
+
+    .option-btn {
+      width: 100%;
+      padding: 26px 44px;
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      font-family: 'IBM Plex Sans KR', sans-serif;
+      font-size: 30px;
+      font-weight: 400;
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.4s var(--ease-out);
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      letter-spacing: -0.2px;
+    }
+
+    /* Gradient fill layer */
+    .option-btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, var(--accent-deep) 0%, var(--accent-warm) 60%, var(--accent-mid) 100%);
+      opacity: 0;
+      transition: opacity 0.4s var(--ease-out);
+      border-radius: inherit;
+    }
+
+    .option-btn span {
+      position: relative;
+      z-index: 1;
+      transition: color 0.4s var(--ease-out);
+    }
+
+    .option-btn:hover {
+      border-color: transparent;
+      box-shadow: var(--shadow-glow);
+      transform: translateY(-3px) scale(1.01);
+    }
+
+    .option-btn:hover::before {
+      opacity: 1;
+    }
+
+    .option-btn:hover span {
+      color: var(--white);
+    }
+
+    .option-btn:active {
+      transform: translateY(-1px) scale(0.995);
+      transition-duration: 0.1s;
+    }
+
+    /* Confirmed answer pill */
+    .confirmed-answer {
+      display: none;
+      justify-content: center;
+      margin-bottom: 40px;
+    }
+
+    .step.confirmed .confirmed-answer {
+      display: flex;
+      animation: pillAppear 0.5s var(--ease-spring) forwards;
+    }
+
+    @keyframes pillAppear {
+      from { opacity: 0; transform: scale(0.9) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .step.confirmed .options,
+    .step.confirmed .input-group {
+      display: none;
+    }
+
+    .answer-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 32px;
+      background: var(--confirmed-bg);
+      border: 1px solid var(--confirmed-border);
+      border-radius: var(--radius-pill);
+      font-size: 22px;
+      font-weight: 500;
+      color: var(--accent-deep);
+      letter-spacing: -0.2px;
+    }
+
+    .answer-pill .check {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent-deep), var(--accent-warm));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .answer-pill .check svg {
+      width: 11px;
+      height: 11px;
+    }
+
+    /* Divider line between confirmed steps */
+    .step-divider {
+      width: 1px;
+      height: 0;
+      margin: 0 auto;
+      transition: height 0.5s var(--ease-out);
+      position: relative;
+    }
+
+    .step.confirmed .step-divider {
+      height: 36px;
+    }
+
+    /* Gradient divider line */
+    .step-divider::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1px;
+      height: 100%;
+      background: linear-gradient(to bottom, var(--confirmed-border), transparent);
+    }
+
+    /* Text input variation */
+    .input-group {
+      width: 100%;
+      position: relative;
+    }
+
+    .text-input {
+      width: 100%;
+      padding: 26px 80px 26px 44px;
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      font-family: 'IBM Plex Sans KR', sans-serif;
+      font-size: 30px;
+      font-weight: 400;
+      color: var(--text-primary);
+      outline: none;
+      transition: all 0.4s var(--ease-out);
+      letter-spacing: -0.2px;
+    }
+
+    .text-input::placeholder {
+      color: var(--text-tertiary);
+    }
+
+    .text-input:focus {
+      border-color: var(--accent-warm);
+      box-shadow: 0 0 0 3px rgba(122, 46, 46, 0.08);
+      background: var(--white);
+    }
+
+    .submit-btn {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%) scale(0.8);
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent-deep), var(--accent-warm));
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.4s var(--ease-spring);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .submit-btn.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(-50%) scale(1);
+    }
+
+    .submit-btn:hover {
+      transform: translateY(-50%) scale(1.1);
+      box-shadow: 0 6px 24px rgba(74, 21, 21, 0.25);
+    }
+
+    .submit-btn:active {
+      transform: translateY(-50%) scale(0.95);
+      transition-duration: 0.1s;
+    }
+
+    .submit-btn svg {
+      width: 24px;
+      height: 24px;
+      color: white;
+    }
+
+    /* Final screen */
+    .final-card {
+      text-align: center;
+      padding: 64px 48px;
+      background: var(--white);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 4px 48px rgba(74, 21, 21, 0.06), 0 1px 2px rgba(0,0,0,0.04);
+      border: 1px solid rgba(74, 21, 21, 0.04);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Subtle top accent bar on card */
+    .final-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 10%;
+      right: 10%;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, var(--accent-warm), transparent);
+      border-radius: 0 0 4px 4px;
+      opacity: 0.5;
+    }
+
+    .final-icon {
+      width: 96px;
+      height: 96px;
+      margin: 0 auto 28px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent-deep), var(--accent-warm));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 32px rgba(74, 21, 21, 0.2);
+    }
+
+    .step.active .final-icon {
+      animation: iconPop 0.7s var(--ease-spring) forwards;
+    }
+
+    @keyframes iconPop {
+      0% { transform: scale(0) rotate(-20deg); opacity: 0; }
+      60% { transform: scale(1.08) rotate(2deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    .final-icon svg {
+      width: 44px;
+      height: 44px;
+      color: white;
+    }
+
+    /* Checkmark draw animation */
+    .step.active .final-icon svg path {
+      stroke-dasharray: 50;
+      stroke-dashoffset: 50;
+      animation: drawCheck 0.5s 0.4s var(--ease-out) forwards;
+    }
+
+    @keyframes drawCheck {
+      to { stroke-dashoffset: 0; }
+    }
+
+    .final-title {
+      font-size: 42px;
+      font-weight: 500;
+      margin-bottom: 12px;
+      letter-spacing: -0.8px;
+    }
+
+    .final-subtitle {
+      font-size: 21px;
+      color: var(--text-secondary);
+      margin-bottom: 40px;
+      line-height: 1.5;
+      font-weight: 300;
+    }
+
+    .summary-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 44px;
+    }
+
+    .summary-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 18px 28px;
+      background: var(--surface);
+      border-radius: 16px;
+      font-size: 19px;
+    }
+
+    .summary-label {
+      color: var(--text-secondary);
+      font-weight: 300;
+      text-transform: uppercase;
+      font-size: 14px;
+      letter-spacing: 1px;
+    }
+
+    .summary-value {
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .wait-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 30px;
+      background: var(--accent-faint);
+      border: 1px solid var(--confirmed-border);
+      border-radius: var(--radius-pill);
+      font-size: 20px;
+      font-weight: 500;
+      color: var(--accent-deep);
+      letter-spacing: -0.2px;
+    }
+
+    .wait-badge .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-warm);
+      animation: breathe 2s ease-in-out infinite;
+    }
+
+    @keyframes breathe {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.7); }
+    }
+
+    /* Staggered option entrance */
+    .step.active .option-btn {
+      opacity: 0;
+      transform: translateY(24px);
+      animation: slideUp 0.5s var(--ease-out) forwards;
+    }
+
+    .step.active .option-btn:nth-child(1) { animation-delay: 0.08s; }
+    .step.active .option-btn:nth-child(2) { animation-delay: 0.16s; }
+    .step.active .option-btn:nth-child(3) { animation-delay: 0.24s; }
+    .step.active .option-btn:nth-child(4) { animation-delay: 0.32s; }
+    .step.active .option-btn:nth-child(5) { animation-delay: 0.40s; }
+
+    .step.active .input-group {
+      opacity: 0;
+      transform: translateY(24px);
+      animation: slideUp 0.5s var(--ease-out) 0.1s forwards;
+    }
+
+    .step.active .final-card {
+      opacity: 0;
+      transform: translateY(30px);
+      animation: slideUp 0.6s var(--ease-out) 0.08s forwards;
+    }
+
+    @keyframes slideUp {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Question text entrance */
+    .step.active .question {
+      opacity: 0;
+      transform: translateY(12px);
+      animation: textReveal 0.6s var(--ease-out) forwards;
+    }
+
+    @keyframes textReveal {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Summary items stagger */
+    .summary-item {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+
+    .summary-item.visible {
+      animation: slideUp 0.4s var(--ease-out) forwards;
+    }
+
+    .summary-item.visible:nth-child(1) { animation-delay: 0.15s; }
+    .summary-item.visible:nth-child(2) { animation-delay: 0.25s; }
+    .summary-item.visible:nth-child(3) { animation-delay: 0.35s; }
+
+    /* Start over button */
+    .restart-btn {
+      position: fixed;
+      bottom: 40px;
+      right: 50px;
+      padding: 14px 28px;
+      background: var(--white);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      font-family: 'IBM Plex Sans KR', sans-serif;
+      font-size: 17px;
+      font-weight: 400;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.4s var(--ease-out);
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      letter-spacing: -0.2px;
+    }
+
+    .restart-btn.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    .restart-btn:hover {
+      border-color: var(--accent-warm);
+      color: var(--accent-deep);
+      background: var(--confirmed-bg);
+      box-shadow: var(--shadow-soft);
+    }
+
+    /* Touch ripple effect for kiosk */
+    .option-btn .ripple {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.3);
+      transform: scale(0);
+      animation: rippleOut 0.6s ease-out forwards;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    @keyframes rippleOut {
+      to { transform: scale(4); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="header">
+    <div class="logo-group">
+      <span class="logo-text">Saturn</span>
+      <div class="logo-icon">
+        <img src="https://www.figma.com/api/mcp/asset/ab4588c9-a140-426b-8d52-3f420555f239" alt="Saturn logo">
+      </div>
+    </div>
+  </header>
+  <div class="header-shadow"></div>
+
+  <!-- Kiosk body -->
+  <main class="kiosk-body" id="kioskBody">
+    <div class="conversation" id="conversation">
+
+      <!-- Step 1: What brings you in? -->
+      <div class="step active" id="step-1" data-step="1">
+        <p class="question">What brings you in today?</p>
+        <div class="confirmed-answer">
+          <div class="answer-pill">
+            <span class="check"><svg viewBox="0 0 12 12" fill="none"><path d="M2 6L5 9L10 3" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="answer-text"></span>
+          </div>
+        </div>
+        <div class="options">
+          <button class="option-btn" data-value="Internet"><span>Internet</span></button>
+          <button class="option-btn" data-value="Wireless"><span>Wireless</span></button>
+          <button class="option-btn" data-value="Security"><span>Security</span></button>
+          <button class="option-btn" data-value="Other"><span>Other</span></button>
+        </div>
+        <div class="step-divider"></div>
+      </div>
+
+      <!-- Step 2: Current customer? -->
+      <div class="step" id="step-2" data-step="2">
+        <p class="question">Are you a current Saturn customer?</p>
+        <div class="confirmed-answer">
+          <div class="answer-pill">
+            <span class="check"><svg viewBox="0 0 12 12" fill="none"><path d="M2 6L5 9L10 3" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="answer-text"></span>
+          </div>
+        </div>
+        <div class="options">
+          <button class="option-btn" data-value="Yes, I'm a customer"><span>Yes, I'm a customer</span></button>
+          <button class="option-btn" data-value="No, I'm new here"><span>No, I'm new here</span></button>
+        </div>
+        <div class="step-divider"></div>
+      </div>
+
+      <!-- Step 3a: Existing customer help -->
+      <div class="step" id="step-3a" data-step="3a">
+        <p class="question">How can we help?</p>
+        <div class="confirmed-answer">
+          <div class="answer-pill">
+            <span class="check"><svg viewBox="0 0 12 12" fill="none"><path d="M2 6L5 9L10 3" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="answer-text"></span>
+          </div>
+        </div>
+        <div class="options">
+          <button class="option-btn" data-value="Upgrade my plan"><span>Upgrade my plan</span></button>
+          <button class="option-btn" data-value="Troubleshoot an issue"><span>Troubleshoot an issue</span></button>
+          <button class="option-btn" data-value="Pay my bill"><span>Pay my bill</span></button>
+          <button class="option-btn" data-value="Equipment exchange"><span>Equipment exchange</span></button>
+        </div>
+        <div class="step-divider"></div>
+      </div>
+
+      <!-- Step 3b: New customer interest -->
+      <div class="step" id="step-3b" data-step="3b">
+        <p class="question">What are you interested in?</p>
+        <div class="confirmed-answer">
+          <div class="answer-pill">
+            <span class="check"><svg viewBox="0 0 12 12" fill="none"><path d="M2 6L5 9L10 3" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="answer-text"></span>
+          </div>
+        </div>
+        <div class="options">
+          <button class="option-btn" data-value="Browse plans"><span>Browse plans</span></button>
+          <button class="option-btn" data-value="Bundle deals"><span>Bundle deals</span></button>
+          <button class="option-btn" data-value="Switch from another provider"><span>Switch from another provider</span></button>
+        </div>
+        <div class="step-divider"></div>
+      </div>
+
+      <!-- Step 4: Name input -->
+      <div class="step" id="step-4" data-step="4">
+        <p class="question">Let's get you checked in.<br>What's your first name?</p>
+        <div class="confirmed-answer">
+          <div class="answer-pill">
+            <span class="check"><svg viewBox="0 0 12 12" fill="none"><path d="M2 6L5 9L10 3" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="answer-text"></span>
+          </div>
+        </div>
+        <div class="input-group">
+          <input type="text" class="text-input" id="nameInput" placeholder="Your first name" autocomplete="off" spellcheck="false">
+          <button class="submit-btn" id="nameSubmit">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <div class="step-divider"></div>
+      </div>
+
+      <!-- Step 5: Final confirmation -->
+      <div class="step" id="step-5" data-step="5">
+        <div class="final-card">
+          <div class="final-icon">
+            <svg viewBox="0 0 48 48" fill="none"><path d="M12 24L21 33L36 15" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <h2 class="final-title" id="finalGreeting">You're all set!</h2>
+          <p class="final-subtitle" id="finalSubtitle">A Saturn specialist will be with you shortly.</p>
+          <div class="summary-list" id="summaryList"></div>
+          <div class="wait-badge">
+            <span class="dot"></span>
+            Estimated wait: ~3 minutes
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <button class="restart-btn" id="restartBtn">Start over</button>
+
+  <script>
+    const state = {
+      currentStep: 1,
+      answers: {},
+      customerType: null,
+    };
+
+    const flow = {
+      1: { next: () => '2' },
+      2: {
+        next: (value) => {
+          if (value === "Yes, I'm a customer") {
+            state.customerType = 'existing';
+            return '3a';
+          } else {
+            state.customerType = 'new';
+            return '3b';
+          }
+        }
+      },
+      '3a': { next: () => '4' },
+      '3b': { next: () => '4' },
+      4: { next: () => '5' },
+    };
+
+    // Touch ripple effect for kiosk buttons
+    function createRipple(e, btn) {
+      const ripple = document.createElement('span');
+      ripple.className = 'ripple';
+      const rect = btn.getBoundingClientRect();
+      const size = Math.max(rect.width, rect.height);
+      ripple.style.width = ripple.style.height = size + 'px';
+      ripple.style.left = (e.clientX - rect.left - size / 2) + 'px';
+      ripple.style.top = (e.clientY - rect.top - size / 2) + 'px';
+      btn.appendChild(ripple);
+      ripple.addEventListener('animationend', () => ripple.remove());
+    }
+
+    function confirmStep(stepId, value) {
+      const stepEl = document.getElementById(`step-${stepId}`);
+      const answerText = stepEl.querySelector('.answer-text');
+      answerText.textContent = value;
+      stepEl.classList.remove('active');
+      stepEl.classList.add('confirmed');
+      state.answers[stepId] = value;
+    }
+
+    function activateStep(stepId) {
+      const stepEl = document.getElementById(`step-${stepId}`);
+      setTimeout(() => {
+        stepEl.classList.add('active');
+        setTimeout(() => {
+          const body = document.getElementById('kioskBody');
+          const stepTop = stepEl.offsetTop - 60;
+          body.scrollTo({ top: stepTop, behavior: 'smooth' });
+        }, 120);
+      }, 400);
+    }
+
+    function showFinal() {
+      const name = state.answers['4'] || 'there';
+      document.getElementById('finalGreeting').textContent = `You're all set, ${name}!`;
+
+      const summaryList = document.getElementById('summaryList');
+      summaryList.innerHTML = '';
+
+      const summaryItems = [
+        { label: 'Service', value: state.answers['1'] },
+        { label: 'Customer', value: state.customerType === 'existing' ? 'Existing' : 'New' },
+        { label: 'Need', value: state.answers['3a'] || state.answers['3b'] },
+      ];
+
+      summaryItems.forEach((item, i) => {
+        if (item.value) {
+          const div = document.createElement('div');
+          div.className = 'summary-item';
+          div.innerHTML = `<span class="summary-label">${item.label}</span><span class="summary-value">${item.value}</span>`;
+          summaryList.appendChild(div);
+          // Stagger the visibility animation
+          setTimeout(() => div.classList.add('visible'), 50);
+        }
+      });
+
+      document.getElementById('restartBtn').classList.add('visible');
+    }
+
+    // Option button clicks
+    document.querySelectorAll('.option-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        createRipple(e, btn);
+
+        const step = btn.closest('.step');
+        const stepId = step.dataset.step;
+        const value = btn.dataset.value;
+
+        // Brief delay for ripple to be visible
+        setTimeout(() => {
+          confirmStep(stepId, value);
+
+          const nextStepId = flow[stepId]?.next(value);
+          if (nextStepId === '5') {
+            showFinal();
+          }
+          if (nextStepId) {
+            activateStep(nextStepId);
+          }
+        }, 150);
+      });
+    });
+
+    // Name input
+    const nameInput = document.getElementById('nameInput');
+    const nameSubmit = document.getElementById('nameSubmit');
+
+    nameInput.addEventListener('input', () => {
+      nameSubmit.classList.toggle('visible', nameInput.value.trim().length > 0);
+    });
+
+    nameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && nameInput.value.trim()) {
+        submitName();
+      }
+    });
+
+    nameSubmit.addEventListener('click', submitName);
+
+    function submitName() {
+      const name = nameInput.value.trim();
+      if (!name) return;
+      confirmStep('4', name);
+      showFinal();
+      activateStep('5');
+    }
+
+    // Restart
+    document.getElementById('restartBtn').addEventListener('click', () => {
+      state.currentStep = 1;
+      state.answers = {};
+      state.customerType = null;
+
+      document.querySelectorAll('.step').forEach(step => {
+        step.classList.remove('active', 'confirmed');
+      });
+
+      document.getElementById('step-1').classList.add('active');
+      document.getElementById('restartBtn').classList.remove('visible');
+      nameInput.value = '';
+      nameSubmit.classList.remove('visible');
+
+      document.getElementById('kioskBody').scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  </script>
+</body>
+</html>
